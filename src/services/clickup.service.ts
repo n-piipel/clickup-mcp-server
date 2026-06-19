@@ -55,6 +55,7 @@ import { ViewService } from "./resources/view.service.js";
 import { ListService } from "./resources/list.service.js";
 import { CommentService } from "./resources/comment.service.js";
 import { ChecklistService } from "./resources/checklist.service.js";
+import { SearchService } from "./resources/search.service.js";
 
 // Remove TokenData interface if not used elsewhere (it was removed from types.ts)
 
@@ -74,6 +75,7 @@ export class ClickUpService {
   private _listService: ListService;
   private _commentService: CommentService;
   private _checklistService: ChecklistService;
+  private _searchService: SearchService;
   // Add other resource services here later
 
   constructor() {
@@ -145,6 +147,7 @@ export class ClickUpService {
     this._listService = new ListService(this.client);
     this._commentService = new CommentService(this.client);
     this._checklistService = new ChecklistService(this.client);
+    this._searchService = new SearchService(this.client);
     // Instantiate other services here later
 
     logger.info("ClickUpService initialized with all resource services.");
@@ -177,6 +180,9 @@ export class ClickUpService {
   }
   public get checklistService(): ChecklistService {
     return this._checklistService;
+  }
+  public get searchService(): SearchService {
+    return this._searchService;
   }
   // Add other accessors here later
 
