@@ -17,7 +17,12 @@ const taskSchema = {
     description: {
       type: "string",
       description:
-        "A detailed description of the task. Supports ClickUp Flavored Markdown (e.g., for formatting, mentions).",
+        "A detailed description of the task as PLAIN TEXT (markdown is shown raw). For formatted content use markdown_description instead.",
+    },
+    markdown_description: {
+      type: "string",
+      description:
+        "Task description in ClickUp Flavored Markdown — rendered formatted (headings, lists, bold, links). Takes precedence over description; provide one or the other, not both.",
     },
     assignees: {
       type: "array",
@@ -107,6 +112,12 @@ export const createTaskTool: Tool = {
           "The name of the task to be created. This field is mandatory.",
       },
       description: taskSchema.properties.description,
+      markdown_description: taskSchema.properties.markdown_description,
+      parent: {
+        type: "string",
+        description:
+          "Task id of the parent task (e.g. an epic's internal id like '86ey391kv', NOT the VLT-#### custom id) — creates this task as its SUBTASK in the same list.",
+      },
       assignees: taskSchema.properties.assignees,
       status: taskSchema.properties.status,
       priority: taskSchema.properties.priority,
@@ -220,6 +231,8 @@ interface CreateTaskToolArgs {
   name: string;
   // All other fields are now optional for this test phase
   description?: string;
+  markdown_description?: string;
+  parent?: string;
   assignees?: string[];
   status?: string;
   priority?: number;
@@ -257,6 +270,13 @@ export async function handleCreateTask(
   // Optional fields from toolArgs, mapped to servicePayload
   if (toolArgs.description !== undefined)
     servicePayload.description = toolArgs.description;
+  if (toolArgs.markdown_description !== undefined) {
+    // ClickUp API historically accepted markdown_description and currently
+    // documents markdown_content; send both aliases — unknown keys are ignored.
+    servicePayload.markdown_description = toolArgs.markdown_description;
+    servicePayload.markdown_content = toolArgs.markdown_description;
+  }
+  if (toolArgs.parent !== undefined) servicePayload.parent = toolArgs.parent;
   if (toolArgs.assignees !== undefined)
     servicePayload.assignees = toolArgs.assignees;
   if (toolArgs.status !== undefined) servicePayload.status = toolArgs.status;
@@ -290,6 +310,7 @@ interface UpdateTaskToolArgs {
   task_id: string;
   name?: string;
   description?: string;
+  markdown_description?: string;
   assignees?: string[];
   status?: string;
   priority?: number;
@@ -320,6 +341,12 @@ export async function handleUpdateTask(
     servicePayloadUpdate.name = updateDataFromToolArgs.name;
   if (updateDataFromToolArgs.description !== undefined)
     servicePayloadUpdate.description = updateDataFromToolArgs.description;
+  if (updateDataFromToolArgs.markdown_description !== undefined) {
+    servicePayloadUpdate.markdown_description =
+      updateDataFromToolArgs.markdown_description;
+    servicePayloadUpdate.markdown_content =
+      updateDataFromToolArgs.markdown_description;
+  }
   if (updateDataFromToolArgs.assignees !== undefined)
     servicePayloadUpdate.assignees = updateDataFromToolArgs.assignees;
   if (updateDataFromToolArgs.status !== undefined)
