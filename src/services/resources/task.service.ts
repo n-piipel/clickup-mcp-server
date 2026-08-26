@@ -71,6 +71,23 @@ export class TaskService {
     }
   }
 
+  // Tags are NOT settable through PUT /task — the API silently ignores a
+  // `tags` field there; the only write path is the per-tag endpoints.
+  async addTagToTask(taskId: string, tagName: string): Promise<void> {
+    await this.client.post<any>(
+      `/v2/task/${taskId}/tag/${encodeURIComponent(tagName)}`,
+      {},
+      {},
+    );
+  }
+
+  async removeTagFromTask(taskId: string, tagName: string): Promise<void> {
+    await this.client.delete<any>(
+      `/v2/task/${taskId}/tag/${encodeURIComponent(tagName)}`,
+      {},
+    );
+  }
+
   async updateTask(
     taskId: string,
     updates: any,

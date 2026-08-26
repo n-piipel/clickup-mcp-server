@@ -28,7 +28,7 @@ const taskSchema = {
       type: "array",
       items: { type: "string" },
       description:
-        "Array of user IDs (strings) for task assignees. These are ClickUp user IDs, typically numeric but represented as strings (e.g., ['123456', '789012']).",
+        "ClickUp user IDs as strings (e.g., ['113417383']). On UPDATE this is the FULL desired assignee set — the server computes add/rem against current assignees (a user missing from the list is UNASSIGNED).",
     },
     status: {
       type: "string",
@@ -53,7 +53,8 @@ const taskSchema = {
     tags: {
       type: "array",
       items: { type: "string" },
-      description: "Array of tag names",
+      description:
+        "Array of tag names. On UPDATE this is the FULL desired tag set — synced via the per-tag endpoints (a tag missing from the list is REMOVED from the task).",
     },
   },
   required: ["name"],
@@ -347,14 +348,44 @@ export async function handleUpdateTask(
     servicePayloadUpdate.markdown_content =
       updateDataFromToolArgs.markdown_description;
   }
-  if (updateDataFromToolArgs.assignees !== undefined)
-    servicePayloadUpdate.assignees = updateDataFromToolArgs.assignees;
   if (updateDataFromToolArgs.status !== undefined)
     servicePayloadUpdate.status = updateDataFromToolArgs.status;
   if (updateDataFromToolArgs.priority !== undefined)
     servicePayloadUpdate.priority = updateDataFromToolArgs.priority;
-  if (updateDataFromToolArgs.tags !== undefined)
-    servicePayloadUpdate.tags = updateDataFromToolArgs.tags;
+
+  // assignees and tags need SET semantics against the current task state:
+  // PUT /task silently ignores a flat `assignees` list (it wants {add, rem})
+  // and ignores `tags` entirely (tags only change via the per-tag endpoints).
+  const wantsAssignees = updateDataFromToolArgs.assignees !== undefined;
+  const wantsTags = updateDataFromToolArgs.tags !== undefined;
+  let currentTask: any = null;
+  if (wantsAssignees || wantsTags) {
+    currentTask = await clickUpService.taskService.getTask(task_id, {});
+  }
+
+  if (wantsAssignees) {
+    const desired = (updateDataFromToolArgs.assignees as string[]).map((a) =>
+      Number(a),
+    );
+    const current: number[] = (currentTask?.assignees || []).map((a: any) =>
+      Number(a.id),
+    );
+    servicePayloadUpdate.assignees = {
+      add: desired.filter((id) => !current.includes(id)),
+      rem: current.filter((id) => !desired.includes(id)),
+    };
+  }
+
+  let tagsToAdd: string[] = [];
+  let tagsToRemove: string[] = [];
+  if (wantsTags) {
+    const desiredTags = updateDataFromToolArgs.tags as string[];
+    const currentTags: string[] = (currentTask?.tags || []).map(
+      (t: any) => t.name,
+    );
+    tagsToAdd = desiredTags.filter((t) => !currentTags.includes(t));
+    tagsToRemove = currentTags.filter((t) => !desiredTags.includes(t));
+  }
 
   // Convert numeric timestamps from schema to string for ClickUpTask type
   if (updateDataFromToolArgs.due_date !== undefined) {
@@ -367,16 +398,30 @@ export async function handleUpdateTask(
   }
 
   // Ensure there's something to update
-  if (Object.keys(servicePayloadUpdate).length === 0) {
+  if (
+    Object.keys(servicePayloadUpdate).length === 0 &&
+    tagsToAdd.length === 0 &&
+    tagsToRemove.length === 0
+  ) {
     throw new Error("No fields provided to update the task.");
   }
 
   logger.info(`Handling tool call: ${updateTaskTool.name} for task ${task_id}`);
   try {
-    const response = await clickUpService.taskService.updateTask(
-      task_id,
-      servicePayloadUpdate,
-    );
+    // Apply tag diffs first so the PUT response (or the fallback re-fetch)
+    // reflects the final state.
+    for (const tag of tagsToAdd)
+      await clickUpService.taskService.addTagToTask(task_id, tag);
+    for (const tag of tagsToRemove)
+      await clickUpService.taskService.removeTagFromTask(task_id, tag);
+
+    const response =
+      Object.keys(servicePayloadUpdate).length > 0
+        ? await clickUpService.taskService.updateTask(
+            task_id,
+            servicePayloadUpdate,
+          )
+        : await clickUpService.taskService.getTask(task_id, {});
     return {
       content: [
         {
