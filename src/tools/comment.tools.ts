@@ -49,6 +49,48 @@ export const createTaskCommentTool: Tool = {
   },
 };
 
+export const getThreadedCommentsTool: Tool = {
+  name: "clickup_get_threaded_comments",
+  description:
+    "Retrieve threaded REPLIES under a specific comment. Top-level task comments only carry reply_count — the replies themselves are fetched here (use the parent comment's id from clickup_get_task_comments).",
+  inputSchema: {
+    type: "object",
+    properties: {
+      comment_id: {
+        type: "string",
+        description:
+          "The id of the PARENT comment whose thread to read (from clickup_get_task_comments).",
+      },
+    },
+    required: ["comment_id"],
+  },
+};
+
+export const createThreadedCommentTool: Tool = {
+  name: "clickup_create_threaded_comment",
+  description:
+    "Reply in a thread under an existing comment (does NOT create a top-level task comment — use clickup_create_task_comment for that).",
+  inputSchema: {
+    type: "object",
+    properties: {
+      comment_id: {
+        type: "string",
+        description: "The id of the PARENT comment to reply under.",
+      },
+      comment_text: {
+        type: "string",
+        description: "The text content of the reply.",
+      },
+      notify_all: {
+        type: "boolean",
+        description:
+          "If true, notify all task members about the reply. Defaults to false.",
+      },
+    },
+    required: ["comment_id", "comment_text"],
+  },
+};
+
 export const updateCommentTool: Tool = {
   name: "clickup_update_comment",
   description:
@@ -114,6 +156,46 @@ export async function handleGetTaskComments(
   logger.info(`Handling tool call: ${getTaskCommentsTool.name} for task ${taskId}`);
   const comments = await clickUpService.commentService.getTaskComments(taskId);
   return textResult(comments, "comments");
+}
+
+export async function handleGetThreadedComments(
+  clickUpService: ClickUpService,
+  args: Record<string, unknown>,
+) {
+  const commentId = args.comment_id as string;
+  if (!commentId || typeof commentId !== "string") {
+    throw new Error("comment_id is required and must be a string.");
+  }
+  logger.info(
+    `Handling tool call: ${getThreadedCommentsTool.name} for comment ${commentId}`,
+  );
+  const replies =
+    await clickUpService.commentService.getThreadedComments(commentId);
+  return textResult(replies, "replies");
+}
+
+export async function handleCreateThreadedComment(
+  clickUpService: ClickUpService,
+  args: Record<string, unknown>,
+) {
+  const commentId = args.comment_id as string;
+  const commentText = args.comment_text as string;
+  if (!commentId || typeof commentId !== "string") {
+    throw new Error("comment_id is required and must be a string.");
+  }
+  if (!commentText || typeof commentText !== "string") {
+    throw new Error("comment_text is required and must be a string.");
+  }
+  logger.info(
+    `Handling tool call: ${createThreadedCommentTool.name} for comment ${commentId}`,
+  );
+  const payload: any = { comment_text: commentText };
+  if (args.notify_all !== undefined) payload.notify_all = args.notify_all;
+  const reply = await clickUpService.commentService.createThreadedComment(
+    commentId,
+    payload,
+  );
+  return textResult(reply, "reply");
 }
 
 export async function handleCreateTaskComment(

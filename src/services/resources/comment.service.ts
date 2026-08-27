@@ -52,6 +52,40 @@ export class CommentService {
     }
   }
 
+  // Threaded replies live under /comment/{id}/reply — they are NOT returned by
+  // GET /task/{id}/comment (the parent only carries reply_count).
+  async getThreadedComments(commentId: string): Promise<any> {
+    logger.debug(`Getting threaded replies for comment ${commentId}`);
+    try {
+      const response = await this.client.get<any>(
+        `/v2/comment/${commentId}/reply`,
+        {},
+      );
+      return response.data;
+    } catch (error) {
+      this.logError(error, `getting threaded replies for comment ${commentId}`);
+      throw new Error("Failed to get threaded comments from ClickUp");
+    }
+  }
+
+  async createThreadedComment(
+    commentId: string,
+    payload: CreateCommentPayload,
+  ): Promise<any> {
+    logger.debug(`Creating threaded reply on comment ${commentId}`);
+    try {
+      const response = await this.client.post<any>(
+        `/v2/comment/${commentId}/reply`,
+        payload,
+        {},
+      );
+      return response.data;
+    } catch (error) {
+      this.logError(error, `creating threaded reply on comment ${commentId}`);
+      throw new Error("Failed to create threaded comment in ClickUp");
+    }
+  }
+
   async updateComment(
     commentId: string,
     payload: UpdateCommentPayload,

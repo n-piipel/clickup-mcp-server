@@ -121,10 +121,14 @@ import { createBoardTool, handleCreateBoard } from "./tools/board.tools.js";
 import {
   getTaskCommentsTool,
   createTaskCommentTool,
+  getThreadedCommentsTool,
+  createThreadedCommentTool,
   updateCommentTool,
   deleteCommentTool,
   handleGetTaskComments,
   handleCreateTaskComment,
+  handleGetThreadedComments,
+  handleCreateThreadedComment,
   handleUpdateComment,
   handleDeleteComment,
 } from "./tools/comment.tools.js";
@@ -199,6 +203,8 @@ async function main() {
           createListTool,
           getTaskCommentsTool,
           createTaskCommentTool,
+          getThreadedCommentsTool,
+          createThreadedCommentTool,
           updateCommentTool,
           deleteCommentTool,
           getTaskChecklistsTool,
@@ -315,6 +321,10 @@ async function main() {
               return await handleGetTaskComments(clickUpService, args);
             case createTaskCommentTool.name:
               return await handleCreateTaskComment(clickUpService, args);
+            case getThreadedCommentsTool.name:
+              return await handleGetThreadedComments(clickUpService, args);
+            case createThreadedCommentTool.name:
+              return await handleCreateThreadedComment(clickUpService, args);
             case updateCommentTool.name:
               return await handleUpdateComment(clickUpService, args);
             case deleteCommentTool.name:
