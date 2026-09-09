@@ -3,7 +3,7 @@ import path from "path";
 import crypto from "crypto";
 
 // Load environment variables from .env file
-dotenv.config();
+dotenv.config({ quiet: true });
 
 interface ServerConfig {
   port: number;
